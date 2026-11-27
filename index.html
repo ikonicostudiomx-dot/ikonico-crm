@@ -1838,8 +1838,9 @@ function quoteSettingsForm(){
 
 /* ---- Recibos de pago (solo Dirección; la base de datos también lo valida) ----
    Misma hoja que el machote de Word: datos del pago, tipo y forma de pago, partidas, total y cantidad con letra. */
-const R_TIPOS = ['Anticipo', 'Pago total', 'Liquidación final'];
+const R_TIPOS = ['Anticipo', 'Abono', 'Pago total', 'Liquidación final'];
 const R_FORMAS = ['Efectivo', 'Transferencia', 'Tarjeta', 'Depósito'];
+const R_RECIBE = ['Jorge Arturo González Bocanegra', 'Alonso Ludovico González Pérez'];
 const MESES_CAP = MONTHS.map(m => m[0].toUpperCase() + m.slice(1));
 const blankRItem = () => ({id:qid(), texto:'', monto:''});
 async function loadReceipts(){
@@ -1854,7 +1855,7 @@ function rNextNum(clientId, nombre){
 }
 function newReceipt(){
   const last = S.receipts[0] && S.receipts[0].data || {};
-  return {id:null, folio_num:1, client_id:'', data:{fecha:todayStr(), recibi_de:'', recibido_por:last.recibido_por || '', concepto:'', descripcion:'',
+  return {id:null, folio_num:1, client_id:'', data:{fecha:todayStr(), recibi_de:'', recibido_por:last.recibido_por || R_RECIBE[0], concepto:'', descripcion:'',
     tipo:'Pago total', forma:'Efectivo', intro:'El pago contempla la siguiente cobertura:', items:[blankRItem()]}};
 }
 const rowToReceipt = r => ({id:r.id, folio_num:r.folio_num, client_id:r.client_id || '', data:JSON.parse(JSON.stringify(r.data || {}))});
@@ -1939,7 +1940,7 @@ function receiptEditor(){
         <div class="f"><label>Cliente del CRM</label><select data-change="receipt-client"><option value="">— Otro (escribir abajo) —</option>
           ${S.clients.map(x => `<option value="${x.id}" ${r.client_id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
         ${fld('Recibí de (cliente / empresa)', 'recibi_de', 'text', 'placeholder="Ej. Lourdes Olvera Terrazas"')}
-        ${fld('Recibido por (Ikonico Studio)', 'recibido_por', 'text', 'placeholder="Nombre de quien recibe el pago"')}
+        <div class="f"><label>Recibido por (Ikonico Studio)</label>${opts('recibido_por', R_RECIBE.includes(d.recibido_por) || !d.recibido_por ? R_RECIBE : [...R_RECIBE, d.recibido_por])}</div>
         ${fld('Concepto / evento', 'concepto', 'text', 'placeholder="Ej. Pago de cobertura “Día de los Fiscales”"')}
         ${fld('Descripción del servicio', 'descripcion', 'text', 'placeholder="Ej. Servicio de Fotografía y Videos en graduación."')}
         <div class="row2"><div class="f"><label>Tipo de pago</label>${opts('tipo', R_TIPOS)}</div><div class="f"><label>Forma de pago</label>${opts('forma', R_FORMAS)}</div></div>
