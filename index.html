@@ -471,6 +471,15 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, v); }catch(e){} },
   del(k){ try{ localStorage.removeItem(k); }catch(e){} }
 };
+/* Sesión del equipo: solo vive en esta pestaña (sessionStorage). Al abrir el link de nuevo, cerrar el navegador o tras 30 min sin uso, se pide el PIN otra vez. */
+const IDLE_MS = 30 * 60 * 1000;
+const sess = {
+  get(k, d){ try{ const v = sessionStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } },
+  set(k, v){ try{ sessionStorage.setItem(k, v); }catch(e){} },
+  del(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
+};
+store.del('ikonico_token'); /* borra el token viejo que se guardaba para siempre */
+const idleExpired = () => { const t = +sess.get('ikonico_act', '0'); return !t || Date.now() - t > IDLE_MS; };
 const pad2 = n => String(n).padStart(2,'0');
 const ymd = (y,m,d) => `${y}-${pad2(m+1)}-${pad2(d)}`;
 const todayStr = () => { const t = new Date(); return ymd(t.getFullYear(), t.getMonth(), t.getDate()); };
@@ -541,7 +550,7 @@ async function delRow(tbl,id){
 
 /* ====== Estado ====== */
 const S = {
-  token: store.get('ikonico_token',''), me:null, view:'calendar', loading:true, needBoot:false,
+  token: idleExpired() ? '' : sess.get('ikonico_token',''), me:null, view:'calendar', loading:true, needBoot:false,
   team:[], clients:[], scripts:[], items:[], events:[], week:[], uploads:[], drive:null,
   receipts:[], rready:false, rerr:'', r:null, rdirty:false,
   quotes:[], qset:null, qready:false, qerr:'', q:null, qdirty:false, qfilter:'todas',
@@ -594,7 +603,7 @@ async function boot(){
   if(PORTAL_KEY) return loadPortal();
   if(S.token){
     try{ S.me = await rpc('crm_me', {p_token:S.token}); await loadAll(); S.loading = false; defaultView(); guionRoute(); afterLoadNotices(); return; }
-    catch(e){ S.token = ''; store.del('ikonico_token'); }
+    catch(e){ S.token = ''; sess.del('ikonico_token'); }
   }
   try{ S.needBoot = await rpc('crm_bootstrap_needed'); }catch(e){ S.needBoot = false; S.loginErr = 'No pude conectar con la base de datos.'; }
   S.loading = false; render();
@@ -605,7 +614,7 @@ function defaultView(){
 }
 async function afterAuth(res){
   if(res.error){ S.loginErr = errMsg(res.error); S.pin = ''; render(); return; }
-  S.token = res.token; S.me = res.member; store.set('ikonico_token', S.token);
+  S.token = res.token; S.me = res.member; sess.set('ikonico_token', S.token); sess.set('ikonico_act', Date.now());
   S.loginErr = ''; S.pin = ''; S.loading = true; render();
   try{ await loadAll(); }catch(e){ toast(e.message); }
   S.loading = false; defaultView(); guionRoute(); afterLoadNotices();
@@ -646,10 +655,21 @@ function guionRoute(){
 }
 function doLogout(silent){
   if(S.token && !silent){ rpc('crm_logout', {p_token:S.token}).catch(()=>{}); }
-  S.token = ''; S.me = null; store.del('ikonico_token'); S.pin = ''; S.loginErr = '';
+  S.token = ''; S.me = null; sess.del('ikonico_token'); sess.del('ikonico_act'); S.pin = ''; S.loginErr = '';
   rpc('crm_bootstrap_needed').then(v => { S.needBoot = v; render(); }).catch(()=>render());
   render();
 }
+/* Cierre por inactividad: 30 min sin mover el mouse, teclear ni tocar la pantalla */
+(() => {
+  const old = sess.get('ikonico_token', '');
+  if(old && idleExpired()){ sess.del('ikonico_token'); sess.del('ikonico_act'); setTimeout(() => rpc('crm_logout', {p_token:old}).catch(()=>{}), 0); }
+  let last = 0;
+  const touch = () => { if(!S.me) return; const n = Date.now(); if(n - last > 15000){ last = n; sess.set('ikonico_act', n); } };
+  ['pointerdown','keydown','wheel','touchstart','mousemove'].forEach(ev => document.addEventListener(ev, touch, {passive:true, capture:true}));
+  const check = () => { if(S.me && S.token && idleExpired()){ doLogout(); toast('Por seguridad se cerró tu sesión tras 30 minutos sin uso. Entra de nuevo con tu PIN.'); } };
+  setInterval(check, 30000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) check(); });
+})();
 
 /* ====== Render ====== */
 function logoImgs(){ return `<img class="logo" src="logo.png" alt="Ikonico Studio">`; }
