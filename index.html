@@ -406,6 +406,7 @@ body.resizing,body.resizing *{cursor:ew-resize!important;user-select:none}
 .rpage{width:215.9mm;min-height:279.4mm;background:#fff;color:#111;padding:16mm 18mm 14mm;font-family:Arial,'Helvetica Neue',Helvetica,sans-serif;font-size:10.5pt;line-height:1.35;text-align:left;box-shadow:0 10px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rpage .r-head{display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:9mm;border-bottom:1.2pt solid #111;margin-bottom:5mm}
 .rpage .r-logo{height:20mm;width:auto;filter:invert(1);display:block}
+.rpage .r-logo.blk{filter:none}
 .rpage .r-title{text-align:right;color:#666;font-size:10pt;line-height:1.45}
 .rpage .r-title h1{font-family:'Times New Roman',Times,'Tinos',Georgia,serif;font-weight:700;font-size:17pt;letter-spacing:.02em;color:#111;margin:1mm 0 .5mm}
 .rpage .r-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}
@@ -672,6 +673,9 @@ function doLogout(silent){
 })();
 
 /* ====== Render ====== */
+/* Logo negro real para recibos: el PDF de algunos navegadores ignora filter:invert y sale beige */
+let LOGO_BLACK = '';
+(() => { const im = new Image(); im.onload = () => { try{ const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); LOGO_BLACK = c.toDataURL('image/png'); }catch(e){} }; im.src = 'logo.png'; })();
 function logoImgs(){ return `<img class="logo" src="logo.png" alt="Ikonico Studio">`; }
 
 function render(){
@@ -1894,7 +1898,7 @@ function receiptSheet(r){
   const val = (v, ph) => v ? esc(v) : `<span class="r-ph">${esc(ph)}</span>`;
   const items = (d.items || []).filter(it => it.texto || qnum(it.monto));
   return `<div class="rpage">
-    <header class="r-head"><img class="r-logo" src="logo.png" alt="IKONICO STUDIO">
+    <header class="r-head"><img class="r-logo${LOGO_BLACK ? ' blk' : ''}" src="${LOGO_BLACK || 'logo.png'}" alt="IKONICO STUDIO">
       <div class="r-title"><h1>RECIBO DE PAGO</h1><div>N.º ${esc(r.folio_num || '')}</div><div>Fecha: ${rFecha(d.fecha)}</div></div></header>
     <div class="r-grid2">
       <div class="r-f"><label>Recibí de (cliente / empresa)</label><div class="r-v">${val(d.recibi_de, 'Nombre del cliente')}</div></div>
